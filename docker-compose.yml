@@ -1,0 +1,15 @@
+name: sky-warden
+
+services:
+    mosquitto:
+        image: eclipse-mosquitto:2.1.4-alpine
+        ports:
+            # Local access only: the broker accepts anonymous clients.
+            - '127.0.0.1:1883:1883'
+        volumes:
+            - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+        healthcheck:
+            test: ['CMD', 'mosquitto_pub', '-t', 'healthcheck', '-n']
+            interval: 5s
+            timeout: 3s
+            retries: 10

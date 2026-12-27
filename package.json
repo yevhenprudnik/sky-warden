@@ -1,0 +1,26 @@
+{
+    "name": "sky-warden",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Monitoring for simulated drones with an AI agent that answers questions from real telemetry",
+    "type": "module",
+    "engines": {
+        "node": ">=22.18"
+    },
+    "scripts": {
+        "ingest": "node --env-file-if-exists=.env src/ingest/main.js",
+        "test": "node --test",
+        "lint": "oxlint --deny-warnings",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "check": "npm run format:check && npm run lint && npm test"
+    },
+    "dependencies": {
+        "mqtt": "^5.18.1",
+        "node-mavlink": "^2.3.0"
+    },
+    "devDependencies": {
+        "oxlint": "^1.99.0",
+        "prettier": "^3.10.3"
+    }
+}
