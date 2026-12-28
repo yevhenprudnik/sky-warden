@@ -31,12 +31,6 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
             socket.destroy(new Error(`no heartbeat for ${HEARTBEAT_TIMEOUT_MS / 1000} s`));
         }, HEARTBEAT_TIMEOUT_MS);
 
-        socket.on('connect', () => {
-            requestTelemetry(socket).catch((error) =>
-                console.error(`${droneId}: ${error.message}`),
-            );
-        });
-
         socket.on('error', (error) => console.error(`${droneId}: ${error.message || error.code}`));
 
         socket.on('close', () => {
@@ -53,6 +47,9 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
                 if (!online) {
                     console.log(`${droneId}: connected`);
                     setStatus('online');
+                    requestTelemetry(socket).catch((error) =>
+                        console.error(`${droneId}: ${error.message}`),
+                    );
                 }
                 online = true;
                 retryDelayMs = MIN_RETRY_DELAY_MS;
@@ -61,6 +58,7 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
             }
             if (message instanceof SysStatus) battery = toBattery(message);
             if (message instanceof GlobalPositionInt) {
+                if (message.lat === 0 && message.lon === 0) return;
                 const ts = new Date().toISOString();
                 onTelemetry({ droneId, ts, sysId, ...toPosition(message), ...battery, ...state });
             }
