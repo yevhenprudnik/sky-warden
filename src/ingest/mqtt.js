@@ -27,3 +27,7 @@ export function connectToMqtt(url) {
 export function publishTelemetry(client, telemetry) {
     client.publish(`drones/${telemetry.droneId}/telemetry`, JSON.stringify(telemetry));
 }
+
+export function publishStatus(client, droneId, status) {
+    client.publish(`drones/${droneId}/status`, status, STATUS_OPTIONS);
+}

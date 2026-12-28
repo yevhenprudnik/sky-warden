@@ -11,8 +11,15 @@ const HEARTBEAT_TIMEOUT_MS = 5000;
 const MIN_RETRY_DELAY_MS = 1000;
 const MAX_RETRY_DELAY_MS = 30_000;
 
-export function listenToDrone({ droneId, host, port }, onTelemetry) {
+export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }) {
     let retryDelayMs = MIN_RETRY_DELAY_MS;
+    let lastStatus = null;
+
+    function setStatus(status) {
+        if (status === lastStatus) return;
+        lastStatus = status;
+        onStatus(status);
+    }
 
     function open() {
         const socket = connect({ host, port });
@@ -36,13 +43,17 @@ export function listenToDrone({ droneId, host, port }, onTelemetry) {
             clearTimeout(heartbeatTimer);
             const reason = online ? 'connection lost' : 'cannot connect';
             console.error(`${droneId}: ${reason}, retrying in ${retryDelayMs / 1000} s`);
+            setStatus('offline');
             setTimeout(open, retryDelayMs);
             retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
         });
 
         readMessages(socket, (message, sysId) => {
             if (message instanceof Heartbeat) {
-                if (!online) console.log(`${droneId}: connected`);
+                if (!online) {
+                    console.log(`${droneId}: connected`);
+                    setStatus('online');
+                }
                 online = true;
                 retryDelayMs = MIN_RETRY_DELAY_MS;
                 heartbeatTimer.refresh();
