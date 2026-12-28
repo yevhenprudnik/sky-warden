@@ -1,33 +1,22 @@
-import { connect } from 'node:net';
-import {
-    MavLinkPacketParser,
-    MavLinkPacketSplitter,
-    MavLinkProtocolV2,
-    common,
-    minimal,
-    send,
-} from 'node-mavlink';
+import { MavLinkProtocolV2, common, createMavLinkStream, minimal, send } from 'node-mavlink';
 
-const REGISTRY = { ...minimal.REGISTRY, ...common.REGISTRY };
-const AUTOPILOT_COMPONENT_ID = 1;
+const MESSAGE_TYPES = { ...minimal.REGISTRY, ...common.REGISTRY };
 
-export function connectToDrone({ host, port }, onMessage) {
-    const socket = connect({ host, port });
+const ANY_SYSTEM = 0;
+const AUTOPILOT = 1;
 
-    socket
-        .pipe(new MavLinkPacketSplitter())
-        .pipe(new MavLinkPacketParser())
-        .on('data', (packet) => {
-            const messageType = REGISTRY[packet.header.msgid];
-            if (!messageType) return;
-            onMessage(packet.protocol.data(packet.payload, messageType), packet.header.sysid);
-        });
+export function readMessages(socket, onMessage) {
+    createMavLinkStream(socket).on('data', ({ header, payload, protocol }) => {
+        const messageType = MESSAGE_TYPES[header.msgid];
 
-    return socket;
+        if (messageType) {
+            onMessage(protocol.data(payload, messageType), header.sysid);
+        }
+    });
 }
 
-export function requestMessage(socket, sysId, messageType, intervalMs) {
-    const command = new common.SetMessageIntervalCommand(sysId, AUTOPILOT_COMPONENT_ID);
+export function requestMessage(socket, messageType, intervalMs) {
+    const command = new common.SetMessageIntervalCommand(ANY_SYSTEM, AUTOPILOT);
     command.messageId = messageType.MSG_ID;
     command.interval = intervalMs * 1000;
 

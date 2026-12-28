@@ -1,0 +1,37 @@
+import { connect } from 'node:net';
+import { common, minimal } from 'node-mavlink';
+import { readMessages, requestMessage } from './mavlink.js';
+import { toBattery, toPosition, toState } from './telemetry.js';
+
+const { Heartbeat } = minimal;
+const { GlobalPositionInt, SysStatus } = common;
+
+const TELEMETRY_INTERVAL_MS = 1000;
+
+export function listenToDrone({ droneId, host, port }, onTelemetry) {
+    const socket = connect({ host, port });
+    let battery = { batteryPct: null, batteryV: null };
+    let state = { mode: null, armed: null };
+
+    socket.on('connect', () => {
+        console.log(`${droneId}: connected`);
+        requestTelemetry(socket);
+    });
+
+    socket.on('close', () => console.error(`${droneId}: disconnected`));
+    socket.on('error', (error) => console.error(`${droneId}: ${error.message}`));
+
+    readMessages(socket, (message, sysId) => {
+        if (message instanceof Heartbeat) state = toState(message);
+        if (message instanceof SysStatus) battery = toBattery(message);
+        if (message instanceof GlobalPositionInt) {
+            const ts = new Date().toISOString();
+            onTelemetry({ droneId, ts, sysId, ...toPosition(message), ...battery, ...state });
+        }
+    });
+}
+
+async function requestTelemetry(socket) {
+    await requestMessage(socket, SysStatus, TELEMETRY_INTERVAL_MS);
+    await requestMessage(socket, GlobalPositionInt, TELEMETRY_INTERVAL_MS);
+}
