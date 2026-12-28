@@ -4,7 +4,6 @@ services:
     mosquitto:
         image: eclipse-mosquitto:2.1.4-alpine
         ports:
-            # Local access only: the broker accepts anonymous clients.
             - '127.0.0.1:1883:1883'
         volumes:
             - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
@@ -13,3 +12,22 @@ services:
             interval: 5s
             timeout: 3s
             retries: 10
+
+    db:
+        image: timescale/timescaledb:2.32.3-pg18
+        environment:
+            POSTGRES_USER: skywarden
+            POSTGRES_PASSWORD: skywarden
+            POSTGRES_DB: skywarden
+        ports:
+            - '127.0.0.1:5432:5432'
+        volumes:
+            - db-data:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'skywarden', '-d', 'skywarden']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    db-data:

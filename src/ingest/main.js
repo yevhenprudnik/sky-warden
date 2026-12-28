@@ -1,8 +1,11 @@
 import { loadConfig } from './config.js';
 import { listenToDrone } from './drone.js';
+import { loadDrones } from './drones.js';
 import { connectToMqtt, publishStatus, publishTelemetry } from './mqtt.js';
 
-const { drones, mqttUrl } = loadConfig();
+const { databaseUrl, mqttUrl } = loadConfig();
+
+const drones = await loadDrones(databaseUrl);
 const mqttClient = connectToMqtt(mqttUrl);
 
 for (const drone of drones) {

@@ -31,12 +31,14 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
             socket.destroy(new Error(`no heartbeat for ${HEARTBEAT_TIMEOUT_MS / 1000} s`));
         }, HEARTBEAT_TIMEOUT_MS);
 
-        socket.on('error', (error) => console.error(`${droneId}: ${error.message || error.code}`));
+        socket.on('error', (error) =>
+            console.error(`drone ${droneId}: ${error.message || error.code}`),
+        );
 
         socket.on('close', () => {
             clearTimeout(heartbeatTimer);
             const reason = online ? 'connection lost' : 'cannot connect';
-            console.error(`${droneId}: ${reason}, retrying in ${retryDelayMs / 1000} s`);
+            console.error(`drone ${droneId}: ${reason}, retrying in ${retryDelayMs / 1000} s`);
             setStatus('offline');
             setTimeout(open, retryDelayMs);
             retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
@@ -45,10 +47,10 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
         readMessages(socket, (message, sysId) => {
             if (message instanceof Heartbeat) {
                 if (!online) {
-                    console.log(`${droneId}: connected`);
+                    console.log(`drone ${droneId}: connected`);
                     setStatus('online');
                     requestTelemetry(socket).catch((error) =>
-                        console.error(`${droneId}: ${error.message}`),
+                        console.error(`drone ${droneId}: ${error.message}`),
                     );
                 }
                 online = true;
