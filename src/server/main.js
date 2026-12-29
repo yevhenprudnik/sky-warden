@@ -1,6 +1,8 @@
 import pg from 'pg';
 import { loadConfig } from './config.js';
-import { subscribeToTelemetry } from './mqtt.js';
+import { createEventStore } from './event-store.js';
+import { trackEvents } from './events.js';
+import { subscribe } from './mqtt.js';
 import { startTelemetryWriter } from './telemetry.js';
 
 const { databaseUrl, mqttUrl } = loadConfig();
@@ -14,4 +16,13 @@ const pool = new pg.Pool({
 pool.on('error', (error) => console.error(`DB: ${error.message}`));
 
 const addTelemetry = startTelemetryWriter(pool);
-subscribeToTelemetry(mqttUrl, addTelemetry);
+const events = trackEvents(createEventStore(pool));
+
+subscribe(mqttUrl, {
+    onTelemetry: (telemetry) => {
+        addTelemetry(telemetry);
+        events.onTelemetry(telemetry);
+    },
+    onDroneStatus: events.onDroneStatus,
+    onIngestStatus: events.onIngestStatus,
+});

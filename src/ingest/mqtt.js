@@ -19,8 +19,8 @@ export function connectToMqtt(url) {
         console.log(`MQTT: connected to ${url}`);
         client.publish(STATUS_TOPIC, 'online', STATUS_OPTIONS);
 
-        for (const [droneId, status] of droneStatuses) {
-            sendDroneStatus(client, droneId, status);
+        for (const [droneId, message] of droneStatuses) {
+            sendDroneStatus(client, droneId, message);
         }
     });
 
@@ -35,13 +35,14 @@ export function publishTelemetry(client, telemetry) {
 }
 
 export function publishStatus(client, droneId, status) {
-    droneStatuses.set(droneId, status);
+    const message = { status, ts: new Date().toISOString() };
+    droneStatuses.set(droneId, message);
 
     if (client.connected) {
-        sendDroneStatus(client, droneId, status);
+        sendDroneStatus(client, droneId, message);
     }
 }
 
-function sendDroneStatus(client, droneId, status) {
-    client.publish(`drones/${droneId}/status`, status, STATUS_OPTIONS);
+function sendDroneStatus(client, droneId, message) {
+    client.publish(`drones/${droneId}/status`, JSON.stringify(message), STATUS_OPTIONS);
 }
