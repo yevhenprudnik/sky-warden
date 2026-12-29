@@ -9,6 +9,7 @@
     },
     "scripts": {
         "ingest": "node --env-file-if-exists=.env src/ingest/main.js",
+        "server": "node --env-file-if-exists=.env src/server/main.js",
         "test": "node --test",
         "lint": "oxlint --deny-warnings",
         "format": "prettier --write .",
