@@ -38,4 +38,6 @@ export function subscribe(url, { onTelemetry, onDroneStatus, onIngestStatus }) {
                 console.error(`MQTT: skipped an invalid message on ${topic}`);
         }
     });
+
+    return client;
 }

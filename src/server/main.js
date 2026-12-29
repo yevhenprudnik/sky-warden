@@ -1,12 +1,16 @@
 import pg from 'pg';
 import { createEventStore } from '../storage/events.js';
+import { isDatabaseAvailable } from '../storage/health.js';
 import { startTelemetryWriter } from '../storage/telemetry.js';
 import { loadConfig } from './config.js';
+import { trackDroneStates } from './domain/drone-states.js';
 import { trackLinkLost } from './domain/link-lost.js';
 import { trackLowBattery } from './domain/low-battery.js';
+import { startHttpServer } from './network/http.js';
 import { subscribe } from './network/mqtt.js';
+import { startWebSocket } from './network/websocket.js';
 
-const { databaseUrl, mqttUrl } = loadConfig();
+const { databaseUrl, mqttUrl, port } = loadConfig();
 
 const pool = new pg.Pool({
     connectionString: databaseUrl,
@@ -20,12 +24,26 @@ const addTelemetry = startTelemetryWriter(pool);
 const events = createEventStore(pool);
 const lowBattery = trackLowBattery(events);
 const linkLost = trackLinkLost(events);
+const droneStates = trackDroneStates((drone) => broadcastDrone(drone));
 
-subscribe(mqttUrl, {
+const mqttClient = subscribe(mqttUrl, {
     onTelemetry: (telemetry) => {
         addTelemetry(telemetry);
         lowBattery.onTelemetry(telemetry);
+        droneStates.onTelemetry(telemetry);
     },
-    onDroneStatus: linkLost.onDroneStatus,
-    onIngestStatus: linkLost.onIngestStatus,
+    onDroneStatus: (droneId, status) => {
+        linkLost.onDroneStatus(droneId, status);
+        droneStates.onDroneStatus(droneId, status);
+    },
+    onIngestStatus: (status) => {
+        linkLost.onIngestStatus(status);
+        droneStates.onIngestStatus(status);
+    },
 });
+
+const httpServer = startHttpServer(port, async () => ({
+    mqtt: mqttClient.connected,
+    database: await isDatabaseAvailable(pool),
+}));
+const broadcastDrone = startWebSocket(httpServer, droneStates.getAll);
