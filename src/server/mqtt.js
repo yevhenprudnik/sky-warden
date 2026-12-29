@@ -1,7 +1,7 @@
 import mqtt from 'mqtt';
 
 const TELEMETRY_TOPIC = 'drones/+/telemetry';
-const NUMBER_OR_NULL_FIELDS = ['altRelM', 'groundSpeedMs', 'headingDeg', 'batteryPct', 'batteryV'];
+const NUMBER_OR_NULL_FIELDS = ['altRelM', 'groundSpeedMs', 'headingDeg', 'batteryV'];
 
 export function subscribeToTelemetry(url, onTelemetry) {
     const client = mqtt.connect(url, { resubscribe: false });
@@ -38,7 +38,14 @@ function parseTelemetry(payload) {
         !Number.isNaN(Date.parse(data.ts)) &&
         Number.isFinite(data.lat) &&
         Number.isFinite(data.lon) &&
-        NUMBER_OR_NULL_FIELDS.every((name) => data[name] === null || Number.isFinite(data[name]));
+        NUMBER_OR_NULL_FIELDS.every((name) => data[name] === null || Number.isFinite(data[name])) &&
+        (data.batteryPct === null || isPercent(data.batteryPct)) &&
+        (data.mode === null || typeof data.mode === 'string') &&
+        typeof data.armed === 'boolean';
 
     return valid ? data : null;
+}
+
+function isPercent(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 100;
 }
