@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 import { common, minimal } from 'node-mavlink';
 import { readMessages, requestMessage } from './mavlink.js';
-import { toBattery, toPosition, toState } from './telemetry.js';
+import { createTelemetryBuilder } from './telemetry.js';
 
 const { Heartbeat } = minimal;
 const { GlobalPositionInt, SysStatus } = common;
@@ -23,9 +23,8 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
 
     function open() {
         const socket = connect({ host, port });
+        const telemetryBuilder = createTelemetryBuilder();
         let online = false;
-        let battery = { batteryPct: null, batteryV: null };
-        let state = { mode: null, armed: null };
 
         const heartbeatTimer = setTimeout(() => {
             socket.destroy(new Error(`no heartbeat for ${HEARTBEAT_TIMEOUT_MS / 1000} s`));
@@ -44,25 +43,26 @@ export function listenToDrone({ droneId, host, port }, { onTelemetry, onStatus }
             retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
         });
 
-        readMessages(socket, (message, sysId) => {
-            if (message instanceof Heartbeat) {
-                if (!online) {
-                    console.log(`drone ${droneId}: connected`);
-                    setStatus('online');
-                    requestTelemetry(socket).catch((error) =>
-                        console.error(`drone ${droneId}: ${error.message}`),
-                    );
-                }
-                online = true;
-                retryDelayMs = MIN_RETRY_DELAY_MS;
-                heartbeatTimer.refresh();
-                state = toState(message);
+        function onHeartbeat() {
+            if (!online) {
+                console.log(`drone ${droneId}: connected`);
+                setStatus('online');
+                requestTelemetry(socket).catch((error) =>
+                    console.error(`drone ${droneId}: ${error.message}`),
+                );
             }
-            if (message instanceof SysStatus) battery = toBattery(message);
-            if (message instanceof GlobalPositionInt) {
-                if (message.lat === 0 && message.lon === 0) return;
-                const ts = new Date().toISOString();
-                onTelemetry({ droneId, ts, sysId, ...toPosition(message), ...battery, ...state });
+
+            online = true;
+            retryDelayMs = MIN_RETRY_DELAY_MS;
+            heartbeatTimer.refresh();
+        }
+
+        readMessages(socket, (message, sysId) => {
+            if (message instanceof Heartbeat) onHeartbeat();
+
+            const telemetry = telemetryBuilder.update(message);
+            if (telemetry) {
+                onTelemetry({ droneId, ts: new Date().toISOString(), sysId, ...telemetry });
             }
         });
     }

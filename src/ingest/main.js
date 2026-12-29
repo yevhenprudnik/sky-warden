@@ -1,6 +1,6 @@
+import { loadDrones } from '../storage/drones.js';
 import { loadConfig } from './config.js';
 import { listenToDrone } from './drone.js';
-import { loadDrones } from './drones.js';
 import { connectToMqtt, publishStatus, publishTelemetry } from './mqtt.js';
 
 const { databaseUrl, mqttUrl } = loadConfig();
