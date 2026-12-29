@@ -41,7 +41,7 @@ function isTelemetry(data) {
         NUMBER_OR_NULL_FIELDS.every((name) => data[name] === null || Number.isFinite(data[name])) &&
         (data.batteryPct === null || isPercent(data.batteryPct)) &&
         (data.mode === null || typeof data.mode === 'string') &&
-        typeof data.armed === 'boolean'
+        (data.armed === null || typeof data.armed === 'boolean')
     );
 }
 

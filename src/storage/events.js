@@ -1,14 +1,13 @@
+import { isRejected } from './errors.js';
+
 const RETRY_DELAY_MS = 1000;
 
 const START_EVENT = `
     INSERT INTO events (drone_id, type, started_at, details)
     SELECT id, $2, $3, $4
     FROM drones
-    WHERE ($1::integer IS NULL OR id = $1::integer)
-        AND NOT EXISTS (
-            SELECT 1 FROM events
-            WHERE drone_id = drones.id AND type = $2 AND ended_at IS NULL
-        )
+    WHERE $1::integer IS NULL OR id = $1::integer
+    ON CONFLICT (drone_id, type) WHERE ended_at IS NULL DO NOTHING
 `;
 
 const END_EVENT = `
@@ -31,6 +30,11 @@ export function createEventStore(pool) {
                 await pool.query(...queue[0]);
                 queue.shift();
             } catch (error) {
+                if (isRejected(error)) {
+                    console.error(`DB: dropped an event: ${error.message}`);
+                    queue.shift();
+                    continue;
+                }
                 console.error(
                     `DB: event write failed, ${queue.length} waiting: ${error.message || error.code}`,
                 );

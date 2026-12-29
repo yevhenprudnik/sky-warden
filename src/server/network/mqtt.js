@@ -1,14 +1,16 @@
 import mqtt from 'mqtt';
 import { parseMessage } from './messages.js';
 
+const CLIENT_ID = 'sky-warden-server';
+
 const TOPICS = {
-    'ingest/status': { qos: 1 },
+    'ingest/status': { qos: 0 },
     'drones/+/status': { qos: 1 },
     'drones/+/telemetry': { qos: 0 },
 };
 
 export function subscribe(url, { onTelemetry, onDroneStatus, onIngestStatus }) {
-    const client = mqtt.connect(url, { resubscribe: false });
+    const client = mqtt.connect(url, { clientId: CLIENT_ID, clean: false, resubscribe: false });
 
     client.on('connect', () => {
         console.log(`MQTT: connected to ${url}`);

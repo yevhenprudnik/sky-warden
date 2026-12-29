@@ -7,6 +7,8 @@ const AUTOPILOT = 1;
 
 export function readMessages(socket, onMessage) {
     createMavLinkStream(socket).on('data', ({ header, payload, protocol }) => {
+        if (header.compid !== AUTOPILOT) return;
+
         const messageType = MESSAGE_TYPES[header.msgid];
 
         if (messageType) {

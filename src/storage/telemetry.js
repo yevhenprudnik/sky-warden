@@ -1,3 +1,5 @@
+import { isRejected } from './errors.js';
+
 const FLUSH_INTERVAL_MS = 1000;
 const MAX_BUFFERED_ROWS = 10_000;
 
@@ -14,6 +16,7 @@ const INSERT_TELEMETRY = `
         "altRelM" REAL, "groundSpeedMs" REAL, "headingDeg" REAL,
         "batteryPct" SMALLINT, "batteryV" REAL, mode TEXT, armed BOOLEAN
     )
+    ON CONFLICT (drone_id, ts) DO NOTHING
 `;
 
 export function startTelemetryWriter(pool) {
@@ -24,7 +27,7 @@ export function startTelemetryWriter(pool) {
         buffer = [];
 
         try {
-            if (batch.length > 0) await pool.query(INSERT_TELEMETRY, [JSON.stringify(batch)]);
+            if (batch.length > 0) await insertTelemetry(pool, batch);
         } catch (error) {
             buffer = [...batch, ...buffer].slice(-MAX_BUFFERED_ROWS);
             console.error(
@@ -38,4 +41,21 @@ export function startTelemetryWriter(pool) {
     setTimeout(flush, FLUSH_INTERVAL_MS);
 
     return (telemetry) => buffer.push(telemetry);
+}
+
+/** Splits a rejected batch in half until only the bad rows are left, and drops them. */
+async function insertTelemetry(pool, rows) {
+    try {
+        await pool.query(INSERT_TELEMETRY, [JSON.stringify(rows)]);
+    } catch (error) {
+        if (!isRejected(error)) throw error;
+
+        if (rows.length === 1) {
+            console.error(`DB: dropped telemetry of drone ${rows[0].droneId}: ${error.message}`);
+            return;
+        }
+        const middle = Math.floor(rows.length / 2);
+        await insertTelemetry(pool, rows.slice(0, middle));
+        await insertTelemetry(pool, rows.slice(middle));
+    }
 }
